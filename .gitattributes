@@ -1,0 +1,5 @@
+# Windows 批处理脚本必须保持 CRLF 换行，否则在部分电脑上无法正常执行
+*.bat text eol=crlf
+# Maven Wrapper 的脚本同理
+mvnw    text eol=lf
+mvnw.cmd text eol=crlf

@@ -2,25 +2,21 @@ spring:
   application:
     name: driver-stats-tool
 
-  # 内嵌 H2 数据库：数据保存在项目目录下的 data/ 文件夹，无需单独安装数据库
-  # 如希望数据不落盘（重启后清空），可把 url 改为：jdbc:h2:mem:driver-stats
+  # 数据源：本地 MySQL（首次启动自动创建 driver_stats 库，需要账号有建库权限）
+  # 账号密码不要写在这里：本文件会提交到仓库。请二选一：
+  #   1）在项目目录的 config/application.yml 中配置（该目录已被 .gitignore 忽略，见 README）
+  #   2）启动前设置环境变量 DB_USERNAME、DB_PASSWORD
   datasource:
-    url: jdbc:h2:file:./data/driver-stats
-    driver-class-name: org.h2.Driver
-    username: sa
-    password:
+    url: jdbc:mysql://127.0.0.1:3306/driver_stats?createDatabaseIfNotExist=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
 
   jpa:
-    # 启动时自动建表
+    # 启动时自动建表（表不存在时创建，已存在则不改动）
     hibernate:
       ddl-auto: update
     open-in-view: false
-
-  # H2 控制台：浏览器访问 http://localhost:8080/h2-console 可直接查看表数据
-  h2:
-    console:
-      enabled: true
-      path: /h2-console
 
   # 上传文件大小限制
   servlet:
@@ -34,3 +30,18 @@ spring:
 
 server:
   port: 8080
+
+# 活动推荐规则的阈值：可根据实际业务情况调整，调整后重启生效
+recommend:
+  # 零单司机占比达到该比例 -> 建议做新手冲单活动
+  zero-order-rate: 0.15
+  # 后半段日均新增相对前半段的下降幅度达到该比例 -> 建议拉新加码
+  slowdown-rate: 0.20
+  # 后半段日均新增相对前半段的增长幅度达到该比例 -> 建议做新司机留存承接
+  growth-rate: 0.20
+  # 单均补贴（元/单）达到该值 -> 建议优化补贴结构
+  subsidy-per-order: 2.00
+  # 单日新增占总新增的比例达到该值 -> 建议复盘高峰渠道
+  peak-share: 0.40
+  # 司机总数不少于该值时才判断高峰渠道（人数太少时单日占比天然偏高）
+  peak-min-drivers: 10

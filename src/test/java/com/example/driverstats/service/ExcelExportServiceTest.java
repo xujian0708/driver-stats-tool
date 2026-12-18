@@ -1,6 +1,8 @@
 package com.example.driverstats.service;
 
+import com.example.driverstats.model.ActivityRecommendation;
 import com.example.driverstats.model.DailyDriverStat;
+import com.example.driverstats.model.Priority;
 import com.example.driverstats.model.StatsSummary;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -29,12 +31,45 @@ class ExcelExportServiceTest {
     private final ExcelExportService excelExportService = new ExcelExportService();
 
     @Test
+    void exportSummary_withRecommendations_addsRecommendationSheet() throws IOException {
+        StatsSummary summary = new StatsSummary(3, 30, new BigDecimal("90.00"), List.of(
+                new DailyDriverStat(LocalDate.of(2026, 1, 5), 3L)));
+        List<ActivityRecommendation> recommendations = List.of(new ActivityRecommendation(
+                "subsidy", Priority.MEDIUM, "补贴结构优化", "单均补贴 3.00 元", "改为冲单阶梯奖"));
+
+        byte[] bytes = excelExportService.exportSummary(summary, recommendations, LocalDateTime.of(2026, 12, 18, 15, 30, 0));
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            assertEquals(2, workbook.getNumberOfSheets());
+            Sheet sheet = workbook.getSheet("活动建议");
+            assertEquals("优先级", sheet.getRow(2).getCell(0).getStringCellValue());
+            Row row = sheet.getRow(3);
+            assertEquals("中", row.getCell(0).getStringCellValue());
+            assertEquals("补贴结构优化", row.getCell(1).getStringCellValue());
+            assertEquals("单均补贴 3.00 元", row.getCell(2).getStringCellValue());
+            assertEquals("改为冲单阶梯奖", row.getCell(3).getStringCellValue());
+        }
+    }
+
+    @Test
+    void exportSummary_withoutRecommendations_hasSingleSheet() throws IOException {
+        StatsSummary summary = new StatsSummary(3, 30, new BigDecimal("90.00"), List.of(
+                new DailyDriverStat(LocalDate.of(2026, 1, 5), 3L)));
+
+        byte[] bytes = excelExportService.exportSummary(summary, List.of(), LocalDateTime.of(2026, 12, 18, 15, 30, 0));
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            assertEquals(1, workbook.getNumberOfSheets());
+        }
+    }
+
+    @Test
     void exportSummary_writesTotalsAndDailyStats() throws IOException {
         StatsSummary summary = new StatsSummary(3, 251, new BigDecimal("659.00"), List.of(
                 new DailyDriverStat(LocalDate.of(2026, 1, 5), 2L),
                 new DailyDriverStat(LocalDate.of(2026, 1, 6), 1L)));
 
-        byte[] bytes = excelExportService.exportSummary(summary, LocalDateTime.of(2026, 12, 18, 15, 30, 0));
+        byte[] bytes = excelExportService.exportSummary(summary, List.of(), LocalDateTime.of(2026, 12, 18, 15, 30, 0));
 
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             Sheet sheet = workbook.getSheetAt(0);

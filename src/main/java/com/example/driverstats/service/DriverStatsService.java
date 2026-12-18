@@ -38,7 +38,7 @@ public class DriverStatsService {
         return summarize(records);
     }
 
-    /** 从 H2 中查询全部记录并统计 */
+    /** 从数据库中查询全部记录并统计 */
     @Transactional(readOnly = true)
     public StatsSummary getCurrentStats() {
         return summarize(driverRecordRepository.findAll());

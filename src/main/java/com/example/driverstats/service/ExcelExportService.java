@@ -1,5 +1,6 @@
 package com.example.driverstats.service;
 
+import com.example.driverstats.model.ActivityRecommendation;
 import com.example.driverstats.model.DailyDriverStat;
 import com.example.driverstats.model.StatsSummary;
 import org.apache.poi.ss.usermodel.BorderStyle;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 /**
  * Excel 导出服务：生成统计报表、生成导入模板
@@ -40,68 +42,106 @@ public class ExcelExportService {
     }
 
     /**
-     * 将汇总统计结果生成 Excel 报表
+     * 将汇总统计结果和活动建议生成 Excel 报表
      *
-     * @param summary     统计结果
-     * @param generatedAt 报表生成时间
+     * @param summary          统计结果
+     * @param recommendations  活动建议，为空时不生成“活动建议”工作表
+     * @param generatedAt      报表生成时间
      * @return xlsx 文件的字节内容
      */
-    public byte[] exportSummary(StatsSummary summary, LocalDateTime generatedAt) {
+    public byte[] exportSummary(StatsSummary summary, List<ActivityRecommendation> recommendations,
+                                LocalDateTime generatedAt) {
         try (XSSFWorkbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("运营统计");
-
-            CellStyle titleStyle = createTextStyle(workbook, true, (short) 16, HorizontalAlignment.CENTER, false);
-            CellStyle boldStyle = createTextStyle(workbook, true, (short) 12, HorizontalAlignment.LEFT, false);
-            CellStyle textStyle = createTextStyle(workbook, false, (short) 11, HorizontalAlignment.LEFT, true);
-            CellStyle numberStyle = createNumberStyle(workbook, "0");
-            CellStyle moneyStyle = createNumberStyle(workbook, "#,##0.00");
-            CellStyle headerStyle = createHeaderStyle(workbook);
-
-            int rowIndex = 0;
-
-            // 标题与生成时间
-            Cell titleCell = sheet.createRow(rowIndex).createCell(0);
-            titleCell.setCellValue("网约车司机运营数据统计报表");
-            titleCell.setCellStyle(titleStyle);
-            sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, 1));
-            rowIndex++;
-
-            Cell timeCell = sheet.createRow(rowIndex).createCell(0);
-            timeCell.setCellValue("生成时间：" + generatedAt.format(DISPLAY_TIME_FORMATTER));
-            timeCell.setCellStyle(textStyle);
-            sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, 1));
-            rowIndex += 2; // 跳过一个空行
-
-            // 汇总指标
-            writeHeader(sheet, rowIndex++, headerStyle, "统计指标", "数值");
-            writeRow(sheet, rowIndex++, textStyle, numberStyle, "总新增司机数量（人）", summary.totalDrivers());
-            writeRow(sheet, rowIndex++, textStyle, numberStyle, "总订单量（单）", summary.totalOrders());
-            writeRow(sheet, rowIndex++, textStyle, moneyStyle, "补贴总金额（元）", summary.totalSubsidy());
-            rowIndex++;
-
-            // 每日新增司机统计
-            Cell dailyTitleCell = sheet.createRow(rowIndex).createCell(0);
-            dailyTitleCell.setCellValue("每日新增司机统计");
-            dailyTitleCell.setCellStyle(boldStyle);
-            sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, 1));
-            rowIndex++;
-
-            writeHeader(sheet, rowIndex++, headerStyle, "入网日期", "新增司机数量（人）");
-            if (summary.dailyStats().isEmpty()) {
-                writeRow(sheet, rowIndex++, textStyle, numberStyle, "暂无数据", 0L);
+            fillSummarySheet(workbook, sheet, summary, generatedAt);
+            if (!recommendations.isEmpty()) {
+                fillRecommendationSheet(workbook, workbook.createSheet("活动建议"), recommendations);
             }
-            for (DailyDriverStat dailyStat : summary.dailyStats()) {
-                writeRow(sheet, rowIndex++, textStyle, numberStyle,
-                        dailyStat.joinDate().toString(), dailyStat.driverCount());
-            }
-
-            sheet.setColumnWidth(0, 28 * 256);
-            sheet.setColumnWidth(1, 24 * 256);
-
             return toBytes(workbook);
         } catch (IOException e) {
             throw new IllegalStateException("生成统计报表失败", e);
         }
+    }
+
+    /** “运营统计”工作表：汇总指标 + 每日新增司机 */
+    private void fillSummarySheet(XSSFWorkbook workbook, Sheet sheet, StatsSummary summary,
+                                  LocalDateTime generatedAt) {
+        CellStyle titleStyle = createTextStyle(workbook, true, (short) 16, HorizontalAlignment.CENTER, false);
+        CellStyle boldStyle = createTextStyle(workbook, true, (short) 12, HorizontalAlignment.LEFT, false);
+        CellStyle textStyle = createTextStyle(workbook, false, (short) 11, HorizontalAlignment.LEFT, true);
+        CellStyle numberStyle = createNumberStyle(workbook, "0");
+        CellStyle moneyStyle = createNumberStyle(workbook, "#,##0.00");
+        CellStyle headerStyle = createHeaderStyle(workbook);
+
+        int rowIndex = 0;
+
+        // 标题与生成时间
+        Cell titleCell = sheet.createRow(rowIndex).createCell(0);
+        titleCell.setCellValue("网约车司机运营数据统计报表");
+        titleCell.setCellStyle(titleStyle);
+        sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, 1));
+        rowIndex++;
+
+        Cell timeCell = sheet.createRow(rowIndex).createCell(0);
+        timeCell.setCellValue("生成时间：" + generatedAt.format(DISPLAY_TIME_FORMATTER));
+        timeCell.setCellStyle(textStyle);
+        sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, 1));
+        rowIndex += 2; // 跳过一个空行
+
+        // 汇总指标
+        writeHeader(sheet, rowIndex++, headerStyle, "统计指标", "数值");
+        writeRow(sheet, rowIndex++, textStyle, numberStyle, "总新增司机数量（人）", summary.totalDrivers());
+        writeRow(sheet, rowIndex++, textStyle, numberStyle, "总订单量（单）", summary.totalOrders());
+        writeRow(sheet, rowIndex++, textStyle, moneyStyle, "补贴总金额（元）", summary.totalSubsidy());
+        rowIndex++;
+
+        // 每日新增司机统计
+        Cell dailyTitleCell = sheet.createRow(rowIndex).createCell(0);
+        dailyTitleCell.setCellValue("每日新增司机统计");
+        dailyTitleCell.setCellStyle(boldStyle);
+        sheet.addMergedRegion(new CellRangeAddress(rowIndex, rowIndex, 0, 1));
+        rowIndex++;
+
+        writeHeader(sheet, rowIndex++, headerStyle, "入网日期", "新增司机数量（人）");
+        if (summary.dailyStats().isEmpty()) {
+            writeRow(sheet, rowIndex++, textStyle, numberStyle, "暂无数据", 0L);
+        }
+        for (DailyDriverStat dailyStat : summary.dailyStats()) {
+            writeRow(sheet, rowIndex++, textStyle, numberStyle,
+                    dailyStat.joinDate().toString(), dailyStat.driverCount());
+        }
+
+        sheet.setColumnWidth(0, 28 * 256);
+        sheet.setColumnWidth(1, 24 * 256);
+    }
+
+    /** “活动建议”工作表：优先级 + 活动名称 + 推荐理由 + 建议做法 */
+    private void fillRecommendationSheet(XSSFWorkbook workbook, Sheet sheet,
+                                         List<ActivityRecommendation> recommendations) {
+        CellStyle titleStyle = createTextStyle(workbook, true, (short) 14, HorizontalAlignment.LEFT, false);
+        CellStyle textStyle = createTextStyle(workbook, false, (short) 11, HorizontalAlignment.LEFT, true);
+        CellStyle headerStyle = createHeaderStyle(workbook);
+
+        Cell titleCell = sheet.createRow(0).createCell(0);
+        titleCell.setCellValue("活动建议（根据本次统计数据自动生成）");
+        titleCell.setCellStyle(titleStyle);
+        writeHeader(sheet, 2, headerStyle, "优先级", "活动名称", "推荐理由", "建议做法");
+
+        int rowIndex = 3;
+        for (ActivityRecommendation item : recommendations) {
+            Row row = sheet.createRow(rowIndex++);
+            String[] values = {item.priority().getLabel(), item.title(), item.reason(), item.action()};
+            for (int i = 0; i < values.length; i++) {
+                Cell cell = row.createCell(i);
+                cell.setCellValue(values[i]);
+                cell.setCellStyle(textStyle);
+            }
+        }
+
+        sheet.setColumnWidth(0, 10 * 256);
+        sheet.setColumnWidth(1, 24 * 256);
+        sheet.setColumnWidth(2, 48 * 256);
+        sheet.setColumnWidth(3, 56 * 256);
     }
 
     /** 生成导入模板：表头 + 3 行示例数据 */

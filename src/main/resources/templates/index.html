@@ -5,158 +5,974 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${appName}">网约车司机运营统计</title>
     <style>
+        /* ========== 设计变量：深色底 + 紫色/青色霓虹 ========== */
+        :root {
+            --bg: #070b1a;
+            --card: rgba(255, 255, 255, 0.045);
+            --card-strong: #0f1530;
+            --line: rgba(255, 255, 255, 0.09);
+            --text: #e8ecf7;
+            --text-2: #9aa3bd;
+            --text-3: #66708e;
+            --primary: #7c5cff;
+            --primary-2: #22d3ee;
+            --success: #34d399;
+            --warning: #fbbf24;
+            --danger: #f87171;
+            --radius: 16px;
+        }
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html { color-scheme: dark; }
+
         body {
-            font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
-            background: #f4f6f9;
-            color: #303133;
-        }
-        .topbar {
-            background: #1f6feb;
-            color: #fff;
-            padding: 20px 32px;
-            display: flex;
-            align-items: baseline;
-            gap: 16px;
-        }
-        .topbar h1 { font-size: 22px; }
-        .topbar span { font-size: 13px; opacity: 0.85; }
-        .container {
-            max-width: 1000px;
-            margin: 24px auto;
-            padding: 0 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-        .card {
-            background: #fff;
-            border-radius: 8px;
-            padding: 20px 24px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-        }
-        .card h2 { font-size: 17px; margin-bottom: 12px; }
-        .card h3 { font-size: 15px; margin: 20px 0 10px; }
-        .hint { font-size: 13px; color: #909399; margin-bottom: 12px; line-height: 1.6; }
-        .hint a { color: #1f6feb; margin-left: 8px; }
-        .upload-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-        .btn {
-            padding: 8px 18px;
-            border: 1px solid #d0d3d6;
-            border-radius: 4px;
-            background: #fff;
-            cursor: pointer;
+            font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
             font-size: 14px;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            min-height: 100vh;
+            position: relative;
         }
-        .btn.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .result-head { display: flex; justify-content: space-between; align-items: center; }
-        .alert { padding: 10px 14px; border-radius: 4px; font-size: 14px; line-height: 1.5; }
-        .alert.error { background: #fef0f0; color: #f56c6c; border: 1px solid #fde2e2; }
-        .alert.success { background: #f0f9eb; color: #67c23a; border: 1px solid #e1f3d8; }
-        .hidden { display: none; }
-        .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-        .stat {
-            background: #f7f9fc;
-            border-radius: 8px;
-            padding: 16px;
+
+        /* 背景：两团彩色光晕 + 细网格 */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background:
+                    radial-gradient(600px 380px at 12% -5%, rgba(124, 92, 255, 0.28), transparent 70%),
+                    radial-gradient(520px 360px at 92% 8%, rgba(34, 211, 238, 0.16), transparent 70%),
+                    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+            background-size: auto, auto, 48px 48px, 48px 48px;
+            pointer-events: none;
+        }
+
+        body.no-scroll { overflow: hidden; }
+        .hidden { display: none !important; }
+
+        /* ========== 顶栏 ========== */
+        .topbar {
+            height: 64px;
+            padding: 0 32px;
             display: flex;
-            flex-direction: column;
-            gap: 6px;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--line);
+            background: rgba(7, 11, 26, 0.7);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 10;
         }
-        .stat .label { font-size: 13px; color: #606266; }
-        .stat .value { font-size: 28px; font-weight: 600; color: #1f6feb; }
-        .stat .unit { font-size: 12px; color: #909399; }
-        table { width: 100%; border-collapse: collapse; font-size: 14px; }
-        th, td { border-bottom: 1px solid #ebeef5; padding: 8px 10px; text-align: left; }
-        th { background: #f7f9fc; color: #606266; font-weight: 600; }
-        .bar-track { background: #ebeef5; border-radius: 5px; height: 10px; width: 100%; }
-        .bar { height: 10px; border-radius: 5px; background: #1f6feb; min-width: 4px; }
+
+        .brand { display: flex; align-items: center; gap: 12px; }
+
+        .brand-logo {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, #8b6bff, #22d3ee);
+            box-shadow: 0 0 18px rgba(124, 92, 255, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .brand h1 {
+            font-size: 17px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, #ffffff, #c9c2ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand small { color: var(--text-3); font-size: 12px; margin-left: 10px; }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            color: var(--text-2);
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            padding: 5px 14px;
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 10px var(--success); }
+        .status.offline .status-dot { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+
+        /* ========== 容器与卡片 ========== */
+        .container { max-width: 1180px; margin: 0 auto; padding: 28px 24px 56px; }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 22px 26px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            animation: rise .45s ease both;
+        }
+        .card:nth-child(2) { animation-delay: .06s; }
+        .card:nth-child(3) { animation-delay: .12s; }
+        .card:nth-child(4) { animation-delay: .18s; }
+
+        @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .card, .bar { animation: none !important; } }
+
+        .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+
+        .card-head h2 {
+            font-size: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-head h2::before {
+            content: "";
+            width: 4px;
+            height: 16px;
+            border-radius: 2px;
+            background: linear-gradient(180deg, var(--primary), var(--primary-2));
+            box-shadow: 0 0 10px rgba(124, 92, 255, 0.7);
+        }
+
+        .card-head p { color: var(--text-3); font-size: 13px; margin: 2px 0 0 14px; }
+
+        /* ========== 上传区 ========== */
+        .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+
+        .step {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px 6px 8px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-2);
+            font-size: 13px;
+        }
+
+        .step b {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: rgba(124, 92, 255, 0.22);
+            color: #b9a6ff;
+            font-size: 12px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .step a { color: var(--primary-2); text-decoration: none; font-weight: 500; }
+        .step a:hover { text-decoration: underline; }
+
+        .upload-row { display: flex; gap: 16px; align-items: stretch; }
+
+        .dropzone {
+            flex: 1;
+            min-height: 118px;
+            border: 1.5px dashed rgba(124, 92, 255, 0.45);
+            border-radius: 12px;
+            background: rgba(124, 92, 255, 0.06);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px 24px;
+            cursor: pointer;
+            transition: border-color .15s, background .15s, box-shadow .15s;
+            text-align: center;
+            position: relative;
+        }
+
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--primary);
+            background: rgba(124, 92, 255, 0.14);
+            box-shadow: inset 0 0 30px rgba(124, 92, 255, 0.18);
+        }
+        .dropzone.disabled { cursor: not-allowed; opacity: .7; }
+        .dropzone input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+        .dz-idle { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-2); }
+        .dz-idle svg { color: var(--primary); filter: drop-shadow(0 0 8px rgba(124, 92, 255, 0.8)); margin-bottom: 4px; }
+        .dz-idle strong { color: var(--text); font-weight: 500; }
+        .dz-idle small { color: var(--text-3); }
+
+        .dz-file { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 520px; text-align: left; }
+        .dz-file svg { color: var(--success); flex-shrink: 0; }
+        .dz-file-info { flex: 1; min-width: 0; }
+        .dz-file-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dz-file-size { color: var(--text-3); font-size: 12px; }
+
+        .upload-side { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 170px; }
+
+        .note { color: var(--text-3); font-size: 12px; margin-top: 12px; display: flex; align-items: center; gap: 6px; }
+
+        /* ========== 按钮 ========== */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            height: 38px;
+            padding: 0 18px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+        }
+        .btn:focus-visible { outline: 2px solid var(--primary-2); outline-offset: 2px; }
+
+        .btn.primary {
+            background: linear-gradient(135deg, #8b6bff, #6a4cff);
+            color: #fff;
+            font-weight: 500;
+            box-shadow: 0 6px 20px rgba(124, 92, 255, 0.35);
+        }
+        .btn.primary:hover { box-shadow: 0 8px 26px rgba(124, 92, 255, 0.55); filter: brightness(1.08); }
+
+        .btn.secondary { background: rgba(255, 255, 255, 0.05); border-color: var(--line); color: var(--text); }
+        .btn.secondary:hover { border-color: var(--primary); color: #c9c2ff; }
+
+        .btn.ghost { background: transparent; color: var(--text-2); }
+        .btn.ghost:hover { background: rgba(255, 255, 255, 0.06); }
+
+        .btn.danger { background: linear-gradient(135deg, #f87171, #dc2626); color: #fff; font-weight: 500; }
+
+        .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; filter: none; }
+
+        .btn.link { height: auto; padding: 0; background: none; color: var(--primary-2); font-size: 13px; }
+        .btn.link:hover { text-decoration: underline; }
+
+        .spinner {
+            width: 15px;
+            height: 15px;
+            border: 2px solid rgba(255, 255, 255, .4);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ========== 指标卡 ========== */
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+
+        .kpi {
+            position: relative;
+            overflow: hidden;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            padding: 20px 22px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            animation: rise .45s ease both;
+        }
+
+        .kpi::after {
+            content: "";
+            position: absolute;
+            right: -40px;
+            top: -40px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: var(--glow);
+            filter: blur(30px);
+            opacity: .35;
+            pointer-events: none;
+        }
+
+        .kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 13px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--line);
+        }
+        .kpi.purple { --glow: #7c5cff; } .kpi.purple .kpi-icon { color: #b9a6ff; }
+        .kpi.cyan { --glow: #22d3ee; } .kpi.cyan .kpi-icon { color: #67e8f9; }
+        .kpi.green { --glow: #34d399; } .kpi.green .kpi-icon { color: #6ee7b7; }
+
+        .kpi-label { color: var(--text-2); font-size: 13px; }
+        .kpi-value {
+            font-size: 30px;
+            font-weight: 600;
+            line-height: 1.2;
+            letter-spacing: -.5px;
+            font-variant-numeric: tabular-nums;
+            background: linear-gradient(90deg, #ffffff, #b9a6ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .kpi-unit { font-size: 13px; color: var(--text-3); font-weight: 400; margin-left: 4px; -webkit-text-fill-color: var(--text-3); }
+        .kpi-sub { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+
+        /* ========== 两栏：趋势图 + 洞察 ========== */
+        .two-col { display: grid; grid-template-columns: 7fr 5fr; gap: 20px; }
+
+        .two-col .card { margin-bottom: 20px; }
+
+        #chart svg { width: 100%; height: auto; display: block; }
+        #chart .bar {
+            fill: url(#barGradient);
+            transform-box: fill-box;
+            transform-origin: bottom;
+            animation: grow .6s cubic-bezier(.2, .8, .2, 1) both;
+        }
+        #chart .bar:hover { filter: brightness(1.35) drop-shadow(0 0 8px rgba(124, 92, 255, .9)); }
+        @keyframes grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+        #chart .grid-line { stroke: rgba(255, 255, 255, .07); stroke-dasharray: 4 6; }
+        #chart .axis-label { fill: #66708e; font-size: 11px; text-anchor: middle; }
+        #chart .bar-value { fill: #e8ecf7; font-size: 11px; font-weight: 600; text-anchor: middle; }
+
+        .insight-list { display: flex; flex-direction: column; }
+
+        .insight {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 0;
+            border-bottom: 1px dashed var(--line);
+        }
+        .insight:last-child { border-bottom: none; }
+        .insight-label { color: var(--text-2); font-size: 13.5px; }
+        .insight-value { font-weight: 600; font-variant-numeric: tabular-nums; }
+        .insight-value.good { color: var(--success); }
+        .insight-value.warn { color: var(--warning); }
+
+        /* ========== 活动推荐 ========== */
+        .rec-list { display: flex; flex-direction: column; gap: 12px; }
+
+        .rec {
+            display: flex;
+            gap: 16px;
+            padding: 16px 18px;
+            border-radius: 12px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.03);
+            transition: border-color .15s, background .15s;
+        }
+        .rec:hover { border-color: var(--rec-color); background: rgba(255, 255, 255, 0.05); }
+
+        .rec.p-high { --rec-color: #f87171; }
+        .rec.p-medium { --rec-color: #fbbf24; }
+        .rec.p-low { --rec-color: #22d3ee; }
+
+        .rec-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: var(--rec-color);
+            background: color-mix(in srgb, var(--rec-color) 14%, transparent);
+            border: 1px solid color-mix(in srgb, var(--rec-color) 35%, transparent);
+        }
+
+        .rec-body { flex: 1; min-width: 0; }
+        .rec-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+        .rec-title { font-size: 15px; font-weight: 600; }
+        .rec-reason { color: var(--text-2); font-size: 13.5px; }
+        .rec-action { color: var(--text-2); font-size: 13.5px; margin-top: 6px; }
+        .rec-action b { color: var(--primary-2); font-weight: 500; margin-right: 6px; }
+
+        .tag {
+            font-size: 12px;
+            padding: 2px 10px;
+            border-radius: 999px;
+            color: var(--rec-color);
+            background: color-mix(in srgb, var(--rec-color) 15%, transparent);
+            border: 1px solid color-mix(in srgb, var(--rec-color) 40%, transparent);
+        }
+
+        /* ========== 空状态 ========== */
+        .empty { text-align: center; color: var(--text-3); padding: 34px 0 22px; }
+        .empty svg { color: #4a5170; margin-bottom: 8px; }
+
+        /* ========== 弹窗 ========== */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(3, 6, 18, .7);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .18s;
+        }
+        .overlay.open { opacity: 1; visibility: visible; }
+
+        .modal {
+            width: 100%;
+            max-width: 430px;
+            background: var(--card-strong);
+            border: 1px solid rgba(124, 92, 255, .35);
+            border-radius: 18px;
+            padding: 30px 28px 24px;
+            text-align: center;
+            box-shadow: 0 0 0 1px rgba(124, 92, 255, .08), 0 24px 70px rgba(0, 0, 0, .6), 0 0 60px rgba(124, 92, 255, .18);
+            transform: translateY(12px) scale(.98);
+            transition: transform .18s;
+        }
+        .overlay.open .modal { transform: none; }
+
+        .modal-icon {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 16px;
+        }
+        .modal-icon.success { background: rgba(52, 211, 153, .15); color: var(--success); box-shadow: 0 0 30px rgba(52, 211, 153, .35); }
+        .modal-icon.error { background: rgba(248, 113, 113, .15); color: var(--danger); box-shadow: 0 0 30px rgba(248, 113, 113, .35); }
+        .modal-icon.info { background: rgba(124, 92, 255, .18); color: #b9a6ff; box-shadow: 0 0 30px rgba(124, 92, 255, .4); }
+
+        .modal h3 { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+        .modal-text { color: var(--text-2); word-break: break-all; }
+
+        .modal-chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .modal-chips span { background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; color: var(--text-2); font-size: 13px; }
+        .modal-chips b { color: var(--text); margin-left: 4px; }
+
+        .modal-details {
+            margin-top: 14px;
+            text-align: left;
+            background: rgba(248, 113, 113, .08);
+            border: 1px solid rgba(248, 113, 113, .3);
+            border-radius: 10px;
+            padding: 10px 14px;
+            color: #fca5a5;
+            font-size: 13px;
+            max-height: 180px;
+            overflow: auto;
+        }
+        .modal-details li { list-style: none; padding: 3px 0; }
+        .modal-details li + li { border-top: 1px dashed rgba(248, 113, 113, .25); }
+
+        .modal-actions { display: flex; gap: 10px; justify-content: center; margin-top: 24px; }
+        .modal-actions .btn { flex: 1; }
+
+        /* ========== 轻提示 ========== */
+        .toast {
+            position: fixed;
+            top: 78px;
+            left: 50%;
+            transform: translate(-50%, -12px);
+            background: var(--card-strong);
+            border: 1px solid var(--line);
+            color: var(--text);
+            padding: 10px 18px;
+            border-radius: 10px;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, .5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 120;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity .18s, transform .18s;
+            max-width: calc(100vw - 40px);
+        }
+        .toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+        .toast.success svg { color: var(--success); }
+        .toast.error svg { color: var(--danger); }
+        .toast.info svg { color: var(--primary-2); }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 900px) {
+            .topbar { padding: 0 16px; }
+            .brand small, .status { display: none; }
+            .kpi-grid { grid-template-columns: 1fr; }
+            .two-col { grid-template-columns: 1fr; }
+            .upload-row { flex-direction: column; }
+            .upload-side { min-width: 0; }
+            .card { padding: 18px 16px; }
+        }
     </style>
 </head>
 <body>
 <header class="topbar">
-    <h1 th:text="${appName}">网约车司机运营统计</h1>
-    <span>SpringBoot + Apache POI + H2</span>
+    <div class="brand">
+        <div class="brand-logo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 17h14l-1.5-5.5a2 2 0 0 0-1.9-1.5H8.4a2 2 0 0 0-1.9 1.5z"/>
+                <path d="M5 17v2M19 17v2M7.5 13.5h.01M16.5 13.5h.01"/>
+            </svg>
+        </div>
+        <h1 th:text="${appName}">网约车司机运营统计</h1>
+        <small>Excel 导入 · 汇总统计 · 活动推荐 · 报表导出</small>
+    </div>
+    <span class="status" id="statusPill"><span class="status-dot"></span><span id="statusText">服务连接中…</span></span>
 </header>
 
 <main class="container">
-    <!-- 1. 上传 -->
+    <!-- ========== 导入 ========== -->
     <section class="card">
-        <h2>1. 上传司机数据</h2>
-        <p class="hint">
-            支持 .xlsx / .xls 文件，表头需包含：司机ID、司机姓名、入网日期、完成订单数、补贴金额。
-            每次导入会替换上一次导入的数据。
-            <a href="/api/stats/template" download>下载导入模板</a>
-        </p>
-        <div class="upload-row">
-            <input type="file" id="fileInput" accept=".xlsx,.xls">
-            <button type="button" id="uploadBtn" class="btn primary" onclick="uploadFile()">开始统计</button>
+        <div class="card-head">
+            <div>
+                <h2>导入司机数据</h2>
+                <p>表头需包含：司机ID、司机姓名、入网日期、完成订单数、补贴金额</p>
+            </div>
         </div>
+
+        <ol class="steps">
+            <li class="step"><b>1</b><span>下载&nbsp;<a href="/api/stats/template" download>导入模板</a></span></li>
+            <li class="step"><b>2</b><span>按模板填写司机数据</span></li>
+            <li class="step"><b>3</b><span>选择文件，点击「开始统计」</span></li>
+        </ol>
+
+        <div class="upload-row">
+            <label class="dropzone" id="dropzone">
+                <input type="file" id="fileInput" accept=".xlsx,.xls">
+                <div class="dz-idle" id="dzIdle">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 16V4m0 0-4 4m4-4 4 4"/>
+                        <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+                    </svg>
+                    <strong>点击选择，或将 Excel 文件拖拽到这里</strong>
+                    <small>支持 .xlsx / .xls 格式</small>
+                </div>
+                <div class="dz-file hidden" id="dzFile">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+                        <path d="M14 3v5h5M9 14l2 2 4-4"/>
+                    </svg>
+                    <div class="dz-file-info">
+                        <div class="dz-file-name" id="fileName"></div>
+                        <div class="dz-file-size" id="fileSize"></div>
+                    </div>
+                    <button type="button" class="btn link" id="clearFileBtn">移除</button>
+                </div>
+            </label>
+
+            <div class="upload-side">
+                <button type="button" id="uploadBtn" class="btn primary" disabled onclick="startImport()">开始统计</button>
+                <button type="button" class="btn secondary" onclick="downloadTemplate()">下载导入模板</button>
+            </div>
+        </div>
+
+        <p class="note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M12 11v5"/></svg>
+            每次导入会替换上一次的数据，并重新生成统计结果和活动建议。
+        </p>
     </section>
 
-    <!-- 提示信息 -->
-    <div id="alert" class="alert hidden"></div>
-
-    <!-- 2. 统计结果 -->
-    <section class="card">
-        <div class="result-head">
-            <h2>2. 统计结果</h2>
-            <button type="button" id="exportBtn" class="btn" onclick="exportReport()" disabled>下载统计报表</button>
+    <!-- ========== 空状态 ========== -->
+    <div class="card" id="emptyState">
+        <div class="empty">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            <div style="color:var(--text-2);font-size:15px;">暂无统计数据</div>
+            <div style="font-size:12.5px;">上传 Excel 文件后，这里会显示汇总指标、每日新增趋势和活动建议</div>
         </div>
-        <p id="emptyTip" class="hint">暂无数据，请先上传 Excel 文件。</p>
+    </div>
 
-        <div id="resultBody" class="hidden">
-            <div class="stat-grid">
-                <div class="stat">
-                    <span class="label">总新增司机数量</span>
-                    <span class="value" id="totalDrivers">0</span>
-                    <span class="unit">人</span>
+    <div class="hidden" id="resultBody">
+        <!-- ========== 汇总指标 ========== -->
+        <div class="kpi-grid">
+            <div class="kpi purple">
+                <div class="kpi-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M17.5 14.5a6.5 6.5 0 0 1 4 5.5"/></svg>
                 </div>
-                <div class="stat">
-                    <span class="label">总订单量</span>
-                    <span class="value" id="totalOrders">0</span>
-                    <span class="unit">单</span>
-                </div>
-                <div class="stat">
-                    <span class="label">补贴总金额</span>
-                    <span class="value" id="totalSubsidy">0.00</span>
-                    <span class="unit">元</span>
+                <div>
+                    <div class="kpi-label">总新增司机数量</div>
+                    <div class="kpi-value"><span id="totalDrivers">0</span><span class="kpi-unit">人</span></div>
+                    <div class="kpi-sub" id="driversSub">&nbsp;</div>
                 </div>
             </div>
-
-            <h3>每日新增司机统计（按入网日期分组）</h3>
-            <table>
-                <thead>
-                <tr>
-                    <th style="width: 180px;">入网日期</th>
-                    <th style="width: 160px;">新增司机数量（人）</th>
-                    <th>占比</th>
-                </tr>
-                </thead>
-                <tbody id="dailyBody"></tbody>
-            </table>
+            <div class="kpi cyan">
+                <div class="kpi-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8.5h5M9.5 12h5"/></svg>
+                </div>
+                <div>
+                    <div class="kpi-label">总订单量</div>
+                    <div class="kpi-value"><span id="totalOrders">0</span><span class="kpi-unit">单</span></div>
+                    <div class="kpi-sub" id="ordersSub">&nbsp;</div>
+                </div>
+            </div>
+            <div class="kpi green">
+                <div class="kpi-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8l3.5 4 3.5-4M12 12v5M9.5 13.5h5M9.5 16h5"/></svg>
+                </div>
+                <div>
+                    <div class="kpi-label">补贴总金额</div>
+                    <div class="kpi-value"><span class="kpi-unit">¥</span><span id="totalSubsidy">0.00</span></div>
+                    <div class="kpi-sub" id="subsidySub">&nbsp;</div>
+                </div>
+            </div>
         </div>
-    </section>
+
+        <!-- ========== 趋势图 + 数据洞察 ========== -->
+        <div class="two-col">
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>每日新增司机趋势</h2>
+                        <p>按入网日期分组</p>
+                    </div>
+                </div>
+                <div id="chart"></div>
+            </section>
+
+            <section class="card">
+                <div class="card-head">
+                    <div>
+                        <h2>数据洞察</h2>
+                        <p>活动建议依据这些指标生成</p>
+                    </div>
+                </div>
+                <div class="insight-list" id="insightList"></div>
+            </section>
+        </div>
+
+        <!-- ========== 活动推荐 ========== -->
+        <section class="card">
+            <div class="card-head">
+                <div>
+                    <h2>活动推荐</h2>
+                    <p>根据本次统计结果自动生成，按优先级排序</p>
+                </div>
+                <button type="button" id="exportBtn" class="btn secondary" onclick="exportReport()" disabled>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M4 17v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></svg>
+                    下载统计报表
+                </button>
+            </div>
+            <div class="rec-list" id="recList"></div>
+        </section>
+    </div>
 </main>
 
+<!-- ========== 弹窗（导入成功 / 失败 / 确认） ========== -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+        <div class="modal-icon" id="modalIcon"></div>
+        <h3 id="modalTitle"></h3>
+        <p class="modal-text" id="modalText"></p>
+        <div class="modal-chips hidden" id="modalChips"></div>
+        <ul class="modal-details hidden" id="modalDetails"></ul>
+        <div class="modal-actions" id="modalActions"></div>
+    </div>
+</div>
+
+<!-- ========== 轻提示 ========== -->
+<div class="toast" id="toast">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" id="toastIcon"><path d="M20 6 9 17l-5-5"/></svg>
+    <span id="toastText"></span>
+</div>
+
 <script>
-    const fileInput = document.getElementById('fileInput');
-    const uploadBtn = document.getElementById('uploadBtn');
-    const exportBtn = document.getElementById('exportBtn');
-    const alertBox = document.getElementById('alert');
-    const resultBody = document.getElementById('resultBody');
-    const emptyTip = document.getElementById('emptyTip');
-    const dailyBody = document.getElementById('dailyBody');
+    /* ===================== 常量与元素 ===================== */
+    const ACCEPT_EXTENSIONS = ['.xlsx', '.xls'];
+    const ICONS = {
+        success: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+        error: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+        info: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8h.01M12 11v5"/><circle cx="12" cy="12" r="9"/></svg>'
+    };
+    const TOAST_ICONS = {
+        success: ICONS.success,
+        error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+        info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8h.01M12 11v5"/><circle cx="12" cy="12" r="9"/></svg>'
+    };
+    // 每条推荐规则对应的图标
+    const REC_ICONS = {
+        'first-order': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>',
+        'acquisition': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M22 11h-6"/></svg>',
+        'retention': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.6-9.3-9A5.2 5.2 0 0 1 12 6.2 5.2 5.2 0 0 1 21.3 12C19 16.4 12 21 12 21z"/></svg>',
+        'subsidy': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 8l3.5 4 3.5-4M12 12v5M9.5 13.5h5M9.5 16h5"/></svg>',
+        'peak-review': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M6 20v-6M11 20V8M16 20v-9M21 20V4"/></svg>',
+        'routine': '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+    };
 
-    function showAlert(type, message) {
-        alertBox.className = 'alert ' + type;
-        alertBox.textContent = message;
+    const $ = id => document.getElementById(id);
+    const dropzone = $('dropzone');
+    const fileInput = $('fileInput');
+    const uploadBtn = $('uploadBtn');
+    const exportBtn = $('exportBtn');
+    let selectedFile = null;   // 当前选中的文件
+    let busy = false;          // 是否正在导入
+    let hasData = false;       // 当前是否已有统计结果
+
+    /* ===================== 通用：弹窗与轻提示 ===================== */
+
+    /**
+     * 打开弹窗
+     * @param type    success | error | info
+     * @param title   标题
+     * @param message 正文
+     * @param options { chips: [[名称, 数值], ...], details: [明细, ...], actions: [{text, style, onClick}] }
+     */
+    function openModal(type, title, message, options = {}) {
+        $('modalIcon').className = 'modal-icon ' + type;
+        $('modalIcon').innerHTML = ICONS[type];
+        $('modalTitle').textContent = title;
+        $('modalText').textContent = message || '';
+
+        const chips = $('modalChips');
+        chips.classList.toggle('hidden', !options.chips || !options.chips.length);
+        chips.innerHTML = '';
+        (options.chips || []).forEach(([label, value]) => {
+            const span = document.createElement('span');
+            span.textContent = label;
+            const b = document.createElement('b');
+            b.textContent = value;
+            span.appendChild(b);
+            chips.appendChild(span);
+        });
+
+        const details = $('modalDetails');
+        details.classList.toggle('hidden', !options.details || !options.details.length);
+        details.innerHTML = '';
+        (options.details || []).forEach(text => {
+            const li = document.createElement('li');
+            li.textContent = text;
+            details.appendChild(li);
+        });
+
+        const actions = $('modalActions');
+        actions.innerHTML = '';
+        (options.actions || [{text: '我知道了', style: 'primary'}]).forEach(action => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn ' + (action.style || 'secondary');
+            button.textContent = action.text;
+            button.onclick = () => {
+                closeModal();
+                if (action.onClick) { action.onClick(); }
+            };
+            actions.appendChild(button);
+        });
+
+        $('overlay').classList.add('open');
+        document.body.classList.add('no-scroll');
+        actions.firstChild.focus();
     }
 
-    function hideAlert() {
-        alertBox.className = 'alert hidden';
+    function closeModal() {
+        if (busy) { return; }   // 导入过程中不允许关闭
+        $('overlay').classList.remove('open');
+        document.body.classList.remove('no-scroll');
     }
+
+    let toastTimer = null;
+    /** 顶部轻提示，3 秒后自动消失 */
+    function showToast(type, text) {
+        $('toast').className = 'toast show ' + type;
+        $('toastIcon').innerHTML = TOAST_ICONS[type] || TOAST_ICONS.info;
+        $('toastText').textContent = text;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { $('toast').className = 'toast'; }, 3000);
+    }
+
+    $('overlay').addEventListener('click', event => {
+        if (event.target === $('overlay')) { closeModal(); }
+    });
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') { closeModal(); }
+    });
+
+    /** 顶栏的服务连接状态 */
+    function setOnline(online) {
+        $('statusPill').classList.toggle('offline', !online);
+        $('statusText').textContent = online ? '服务在线' : '服务未连接';
+    }
+
+    /* ===================== 文件选择 ===================== */
+
+    function formatSize(bytes) {
+        if (bytes < 1024) { return bytes + ' B'; }
+        if (bytes < 1024 * 1024) { return (bytes / 1024).toFixed(1) + ' KB'; }
+        return (bytes / 1024 / 1024).toFixed(2) + ' MB';
+    }
+
+    function isExcelFile(file) {
+        const name = file.name.toLowerCase();
+        return ACCEPT_EXTENSIONS.some(ext => name.endsWith(ext));
+    }
+
+    /** 把选中的文件显示到上传区 */
+    function setFile(file) {
+        selectedFile = file;
+        $('dzIdle').classList.toggle('hidden', !!file);
+        $('dzFile').classList.toggle('hidden', !file);
+        if (file) {
+            $('fileName').textContent = file.name;
+            $('fileName').title = file.name;
+            $('fileSize').textContent = formatSize(file.size);
+        }
+        uploadBtn.disabled = !file || busy;
+    }
+
+    fileInput.addEventListener('change', () => {
+        setFile(fileInput.files[0] || null);
+    });
+
+    /** 拖拽上传 */
+    ['dragenter', 'dragover'].forEach(name => {
+        dropzone.addEventListener(name, event => {
+            event.preventDefault();
+            if (!busy) { dropzone.classList.add('dragover'); }
+        });
+    });
+    ['dragleave', 'drop'].forEach(name => {
+        dropzone.addEventListener(name, event => {
+            event.preventDefault();
+            dropzone.classList.remove('dragover');
+        });
+    });
+    dropzone.addEventListener('drop', event => {
+        if (busy) { return; }
+        if (event.dataTransfer.files && event.dataTransfer.files.length) {
+            fileInput.files = event.dataTransfer.files;
+            setFile(fileInput.files[0]);
+        }
+    });
+
+    $('clearFileBtn').addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (busy) { return; }
+        fileInput.value = '';
+        setFile(null);
+    });
+
+    /* ===================== 导入 ===================== */
+
+    function setBusy(value) {
+        busy = value;
+        uploadBtn.disabled = value || !selectedFile;
+        exportBtn.disabled = value || !hasData;
+        dropzone.classList.toggle('disabled', value);
+        uploadBtn.innerHTML = value
+            ? '<span class="spinner"></span>正在统计…'
+            : '开始统计';
+    }
+
+    /** 点击「开始统计」：先做前端校验，再决定是否需要确认替换 */
+    function startImport() {
+        if (busy || !selectedFile) { return; }
+        const file = selectedFile;
+
+        if (!isExcelFile(file)) {
+            openModal('error', '无法导入', '仅支持 .xlsx / .xls 格式的 Excel 文件，请检查后重新选择。', {
+                actions: [{text: '关闭', style: 'secondary'}, {text: '重新选择文件', style: 'primary', onClick: pickFile}]
+            });
+            return;
+        }
+        if (file.size === 0) {
+            openModal('error', '无法导入', '所选文件是空文件，请选择填写了司机数据的 Excel 文件。', {
+                actions: [{text: '关闭', style: 'secondary'}, {text: '重新选择文件', style: 'primary', onClick: pickFile}]
+            });
+            return;
+        }
+        if (hasData) {
+            openModal('info', '替换现有数据？', '当前已有统计结果，继续导入会用新文件的数据替换原有统计和活动建议。', {
+                actions: [
+                    {text: '取消', style: 'secondary'},
+                    {text: '继续导入', style: 'primary', onClick: () => doImport(file)}
+                ]
+            });
+            return;
+        }
+        doImport(file);
+    }
+
+    function pickFile() {
+        fileInput.click();
+    }
+
+    /** 真正发起导入请求 */
+    async function doImport(file) {
+        setBusy(true);
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+            const response = await fetch('/api/stats/import', {method: 'POST', body: formData});
+            const result = await response.json().catch(() => null);
+            if (response.ok && result && result.code === 200) {
+                renderStats(result.data);
+                // 导入已经成功，活动建议加载失败不影响导入结果
+                await loadRecommendations().catch(() => showRecommendationError());
+                setOnline(true);
+                showImportSuccess(result.message, result.data);
+            } else {
+                showImportFailure(result && result.message);
+            }
+        } catch (error) {
+            setOnline(false);
+            showImportFailure('无法连接到服务，请确认服务已启动后重试。');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    /** 导入成功弹窗 */
+    function showImportSuccess(message, data) {
+        openModal('success', '导入成功', message, {
+            chips: [
+                ['新增司机', formatNumber(data.totalDrivers) + ' 人'],
+                ['总订单量', formatNumber(data.totalOrders) + ' 单'],
+                ['补贴总额', '¥' + formatMoney(data.totalSubsidy)]
+            ],
+            actions: [
+                {text: '查看统计结果', style: 'secondary'},
+                {text: '下载统计报表', style: 'primary', onClick: exportReport}
+            ]
+        });
+    }
+
+    /** 导入失败弹窗：把服务端的一段话拆成「原因 + 明细行」 */
+    function showImportFailure(message) {
+        const text = (message || '导入失败，请检查文件内容后重试。').replace(/^导入失败[：:]\s*/, '');
+        const [reason, detailText] = text.split(/\s*——\s*/);
+        const details = detailText ? detailText.split('；').map(s => s.trim()).filter(Boolean) : [];
+        openModal('error', '导入失败', reason, {
+            details: details,
+            actions: [
+                {text: '关闭', style: 'secondary'},
+                {text: '重新选择文件', style: 'primary', onClick: pickFile}
+            ]
+        });
+    }
+
+    function downloadTemplate() {
+        window.location.href = '/api/stats/template';
+    }
+
+    /* ===================== 数值格式化 ===================== */
 
     function formatNumber(value) {
         return Number(value).toLocaleString('zh-CN');
@@ -166,95 +982,247 @@
         return Number(value).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
     }
 
+    function formatPercent(rate) {
+        return (rate * 100).toFixed(1) + '%';
+    }
+
+    /* ===================== 统计结果渲染 ===================== */
+
     /** 把统计结果渲染到页面 */
     function renderStats(data) {
-        document.getElementById('totalDrivers').textContent = formatNumber(data.totalDrivers);
-        document.getElementById('totalOrders').textContent = formatNumber(data.totalOrders);
-        document.getElementById('totalSubsidy').textContent = formatMoney(data.totalSubsidy);
+        hasData = true;
+        $('totalDrivers').textContent = formatNumber(data.totalDrivers);
+        $('totalOrders').textContent = formatNumber(data.totalOrders);
+        $('totalSubsidy').textContent = formatMoney(data.totalSubsidy);
+        renderChart(data.dailyStats || []);
+        $('emptyState').classList.add('hidden');
+        $('resultBody').classList.remove('hidden');
+        exportBtn.disabled = busy;
+    }
 
-        dailyBody.innerHTML = '';
-        const maxCount = Math.max(1, ...data.dailyStats.map(item => item.driverCount));
-        data.dailyStats.forEach(item => {
-            const tr = document.createElement('tr');
+    /** 每日新增司机柱状图（SVG） */
+    function renderChart(dailyStats) {
+        const W = 640, H = 260, padL = 36, padR = 12, padT = 22, padB = 34;
+        const innerW = W - padL - padR;
+        const innerH = H - padT - padB;
+        const max = Math.max(1, ...dailyStats.map(item => item.driverCount));
+        const step = innerW / Math.max(1, dailyStats.length);
+        const barWidth = Math.min(34, step * 0.55);
+        const showEveryLabel = dailyStats.length <= 10;
+        const labelStep = Math.max(1, Math.ceil(dailyStats.length / 12));
+        const rotate = dailyStats.length > 10 && dailyStats.length <= 24 ? -35 : 0;
 
-            const dateTd = document.createElement('td');
-            dateTd.textContent = item.joinDate;
-            const countTd = document.createElement('td');
-            countTd.textContent = formatNumber(item.driverCount);
-            const barTd = document.createElement('td');
-            const track = document.createElement('div');
-            track.className = 'bar-track';
-            const bar = document.createElement('div');
-            bar.className = 'bar';
-            bar.style.width = (item.driverCount / maxCount * 100) + '%';
-            bar.title = item.driverCount + ' 人';
-            track.appendChild(bar);
-            barTd.appendChild(track);
+        let grid = '';
+        for (let i = 0; i <= 4; i++) {
+            const y = padT + innerH - innerH * i / 4;
+            const value = Math.round(max * i / 4);
+            grid += '<line class="grid-line" x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y + '" y2="' + y + '"/>';
+            grid += '<text class="axis-label" x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end">' + value + '</text>';
+        }
 
-            tr.appendChild(dateTd);
-            tr.appendChild(countTd);
-            tr.appendChild(barTd);
-            dailyBody.appendChild(tr);
+        let bars = '';
+        dailyStats.forEach((item, index) => {
+            const height = Math.max(2, item.driverCount / max * innerH);
+            const x = padL + step * index + (step - barWidth) / 2;
+            const y = padT + innerH - height;
+            const center = x + barWidth / 2;
+            bars += '<rect class="bar" x="' + x + '" y="' + y + '" width="' + barWidth + '" height="' + height
+                    + '" rx="4" style="animation-delay:' + (index * 35) + 'ms"><title>' + item.joinDate + '：' + item.driverCount + ' 人</title></rect>';
+            if (dailyStats.length <= 16) {
+                bars += '<text class="bar-value" x="' + center + '" y="' + (y - 6) + '">' + item.driverCount + '</text>';
+            }
+            if (showEveryLabel || index % labelStep === 0) {
+                bars += '<text class="axis-label" x="' + center + '" y="' + (H - 10) + '"'
+                        + (rotate ? ' transform="rotate(' + rotate + ' ' + center + ' ' + (H - 10) + ')"' : '') + '>'
+                        + item.joinDate.slice(5) + '</text>';
+            }
         });
 
-        emptyTip.classList.add('hidden');
-        resultBody.classList.remove('hidden');
-        exportBtn.disabled = false;
+        $('chart').innerHTML =
+            '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="每日新增司机柱状图">' +
+            '<defs><linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">' +
+            '<stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#7c5cff"/>' +
+            '</linearGradient></defs>' + grid + bars + '</svg>';
     }
 
     function showEmpty() {
-        emptyTip.classList.remove('hidden');
-        resultBody.classList.add('hidden');
+        hasData = false;
+        $('emptyState').classList.remove('hidden');
+        $('resultBody').classList.add('hidden');
         exportBtn.disabled = true;
     }
 
-    /** 上传 Excel 并展示统计结果 */
-    async function uploadFile() {
-        const file = fileInput.files[0];
-        if (!file) {
-            showAlert('error', '请先选择要上传的 Excel 文件');
+    /* ===================== 数据洞察与活动推荐 ===================== */
+
+    /** 加载活动建议（含关键指标），并渲染“数据洞察”和“活动推荐”两个区域 */
+    async function loadRecommendations() {
+        const response = await fetch('/api/stats/recommendations');
+        const result = await response.json();
+        if (result.code !== 200 || !result.data) {
+            throw new Error('加载活动建议失败');
+        }
+        renderInsights(result.data.metrics);
+        renderRecommendations(result.data.recommendations || []);
+    }
+
+    /** 活动建议加载失败时，在推荐区域给出提示，不影响统计结果展示 */
+    function showRecommendationError() {
+        const list = $('recList');
+        list.innerHTML = '';
+        const empty = document.createElement('div');
+        empty.className = 'empty';
+        empty.textContent = '活动建议加载失败，请刷新页面重试';
+        list.appendChild(empty);
+    }
+
+    function renderInsights(metrics) {
+        const growth = metrics.growthRate;
+        let trend = '<span class="insight-value">数据不足</span>';
+        if (growth !== null && growth !== undefined) {
+            const up = growth > 0.0001;
+            const down = growth < -0.0001;
+            trend = '<span class="insight-value ' + (up ? 'good' : down ? 'warn' : '') + '">'
+                    + (up ? '↑ +' : down ? '↓ ' : '') + formatPercent(growth) + '</span>';
+        }
+        const rows = [
+            ['零单司机占比', '<span class="insight-value ' + (metrics.zeroOrderRate >= 0.15 ? 'warn' : '') + '">' + formatPercent(metrics.zeroOrderRate) + '</span>'],
+            ['单均补贴', '<span class="insight-value">¥' + formatMoney(metrics.subsidyPerOrder) + '</span>'],
+            ['人均完成订单', '<span class="insight-value">' + formatNumber(metrics.avgOrdersPerDriver) + ' 单</span>'],
+            ['人均补贴', '<span class="insight-value">¥' + formatMoney(metrics.avgSubsidyPerDriver) + '</span>'],
+            ['新增趋势（后段对比前段）', trend]
+        ];
+        if (metrics.peakDate) {
+            rows.push(['新增高峰日', '<span class="insight-value">' + metrics.peakDate + '（' + formatPercent(metrics.peakShare) + '）</span>']);
+        }
+        const list = $('insightList');
+        list.innerHTML = '';
+        rows.forEach(([label, value]) => {
+            const row = document.createElement('div');
+            row.className = 'insight';
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'insight-label';
+            labelSpan.textContent = label;
+            const valueSpan = document.createElement('span');
+            valueSpan.innerHTML = value;
+            row.appendChild(labelSpan);
+            row.appendChild(valueSpan);
+            list.appendChild(row);
+        });
+
+        $('driversSub').textContent = '覆盖 ' + metrics.activeDays + ' 个入网日期';
+        $('ordersSub').textContent = '人均 ' + formatNumber(metrics.avgOrdersPerDriver) + ' 单';
+        $('subsidySub').textContent = '单均 ¥' + formatMoney(metrics.subsidyPerOrder);
+    }
+
+    const PRIORITY_CLASS = {HIGH: 'p-high', MEDIUM: 'p-medium', LOW: 'p-low'};
+    const PRIORITY_LABEL = {HIGH: '高优先级', MEDIUM: '中优先级', LOW: '低优先级'};
+
+    function renderRecommendations(items) {
+        const list = $('recList');
+        list.innerHTML = '';
+        if (!items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'empty';
+            empty.textContent = '暂无活动建议';
+            list.appendChild(empty);
             return;
         }
-        const formData = new FormData();
-        formData.append('file', file);
+        items.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'rec ' + (PRIORITY_CLASS[item.priority] || 'p-low');
 
-        uploadBtn.disabled = true;
-        uploadBtn.textContent = '统计中...';
+            const icon = document.createElement('div');
+            icon.className = 'rec-icon';
+            icon.innerHTML = REC_ICONS[item.code] || REC_ICONS.routine;
+
+            const body = document.createElement('div');
+            body.className = 'rec-body';
+            const titleRow = document.createElement('div');
+            titleRow.className = 'rec-title-row';
+            const title = document.createElement('span');
+            title.className = 'rec-title';
+            title.textContent = item.title;
+            const tag = document.createElement('span');
+            tag.className = 'tag';
+            tag.textContent = PRIORITY_LABEL[item.priority] || item.priority;
+            titleRow.appendChild(title);
+            titleRow.appendChild(tag);
+            const reason = document.createElement('div');
+            reason.className = 'rec-reason';
+            reason.textContent = '推荐理由：' + item.reason;
+            const action = document.createElement('div');
+            action.className = 'rec-action';
+            const actionLabel = document.createElement('b');
+            actionLabel.textContent = '建议做法';
+            action.appendChild(actionLabel);
+            action.appendChild(document.createTextNode(item.action));
+
+            body.appendChild(titleRow);
+            body.appendChild(reason);
+            body.appendChild(action);
+            row.appendChild(icon);
+            row.appendChild(body);
+            list.appendChild(row);
+        });
+    }
+
+    /* ===================== 导出报表 ===================== */
+
+    /** 从响应头里解析文件名（优先 UTF-8 编码的 filename*） */
+    function parseFileName(disposition, fallback) {
+        if (!disposition) { return fallback; }
+        const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition);
+        if (utf8) { return decodeURIComponent(utf8[1]); }
+        const plain = /filename="?([^";]+)"?/i.exec(disposition);
+        return plain ? plain[1] : fallback;
+    }
+
+    /** 下载统计报表：用 fetch 下载，便于捕获失败并给出提示 */
+    async function exportReport() {
+        if (!hasData || busy) { return; }
+        exportBtn.disabled = true;
         try {
-            const response = await fetch('/api/stats/import', {method: 'POST', body: formData});
-            const result = await response.json();
-            if (!response.ok || result.code !== 200) {
-                showAlert('error', result.message || '导入失败');
-                return;
+            const response = await fetch('/api/stats/export');
+            if (!response.ok) {
+                const result = await response.json().catch(() => null);
+                throw new Error(result && result.message ? result.message : '导出失败，请稍后重试');
             }
-            renderStats(result.data);
-            showAlert('success', result.message);
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = parseFileName(response.headers.get('Content-Disposition'), '司机运营统计报表.xlsx');
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            showToast('success', '统计报表已开始下载');
         } catch (error) {
-            showAlert('error', '请求失败，请确认服务已启动：' + error.message);
+            showToast('error', error.message || '导出失败，请稍后重试');
         } finally {
-            uploadBtn.disabled = false;
-            uploadBtn.textContent = '开始统计';
+            exportBtn.disabled = !hasData;
         }
     }
 
-    /** 页面打开时加载 H2 中已有的统计结果 */
+    /* ===================== 初始化 ===================== */
+
+    /** 页面打开时加载数据库中已有的统计结果和活动建议 */
     async function loadStats() {
         try {
             const response = await fetch('/api/stats');
             const result = await response.json();
+            setOnline(true);
             if (result.code === 200 && result.data && result.data.totalDrivers > 0) {
                 renderStats(result.data);
+                await loadRecommendations().catch(() => showRecommendationError());
             } else {
                 showEmpty();
             }
         } catch (error) {
-            showAlert('error', '加载统计数据失败，请确认服务已启动');
+            setOnline(false);
+            showEmpty();
+            showToast('error', '加载统计数据失败，请确认服务已启动');
         }
-    }
-
-    /** 下载统计报表 */
-    function exportReport() {
-        window.location.href = '/api/stats/export';
     }
 
     loadStats();

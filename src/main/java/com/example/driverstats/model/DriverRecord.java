@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * 司机运营记录：对应导入 Excel 中的一行数据，同时是 H2 中的表实体
+ * 司机运营记录：对应导入 Excel 中的一行数据，同时是数据库表 driver_record 的实体
  */
 @Entity
 @Table(name = "driver_record")

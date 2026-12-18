@@ -2,6 +2,10 @@ target/
 data/
 logs/
 
+# 本地数据库账号配置（含密码，禁止提交）。只忽略项目根目录下的 config/，
+# 不影响源码目录 src/main/java/.../config/ 下的 Java 类
+/config/
+
 # IDE
 .idea/
 *.iml
