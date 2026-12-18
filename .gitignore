@@ -1,0 +1,14 @@
+target/
+data/
+logs/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# WorkBuddy 本地工作数据
+.workbuddy/

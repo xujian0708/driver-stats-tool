@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${appName}">网约车司机运营统计</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+            background: #f4f6f9;
+            color: #303133;
+        }
+        .topbar {
+            background: #1f6feb;
+            color: #fff;
+            padding: 20px 32px;
+            display: flex;
+            align-items: baseline;
+            gap: 16px;
+        }
+        .topbar h1 { font-size: 22px; }
+        .topbar span { font-size: 13px; opacity: 0.85; }
+        .container {
+            max-width: 1000px;
+            margin: 24px auto;
+            padding: 0 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .card {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px 24px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+        }
+        .card h2 { font-size: 17px; margin-bottom: 12px; }
+        .card h3 { font-size: 15px; margin: 20px 0 10px; }
+        .hint { font-size: 13px; color: #909399; margin-bottom: 12px; line-height: 1.6; }
+        .hint a { color: #1f6feb; margin-left: 8px; }
+        .upload-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+        .btn {
+            padding: 8px 18px;
+            border: 1px solid #d0d3d6;
+            border-radius: 4px;
+            background: #fff;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn.primary { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .result-head { display: flex; justify-content: space-between; align-items: center; }
+        .alert { padding: 10px 14px; border-radius: 4px; font-size: 14px; line-height: 1.5; }
+        .alert.error { background: #fef0f0; color: #f56c6c; border: 1px solid #fde2e2; }
+        .alert.success { background: #f0f9eb; color: #67c23a; border: 1px solid #e1f3d8; }
+        .hidden { display: none; }
+        .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .stat {
+            background: #f7f9fc;
+            border-radius: 8px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .stat .label { font-size: 13px; color: #606266; }
+        .stat .value { font-size: 28px; font-weight: 600; color: #1f6feb; }
+        .stat .unit { font-size: 12px; color: #909399; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { border-bottom: 1px solid #ebeef5; padding: 8px 10px; text-align: left; }
+        th { background: #f7f9fc; color: #606266; font-weight: 600; }
+        .bar-track { background: #ebeef5; border-radius: 5px; height: 10px; width: 100%; }
+        .bar { height: 10px; border-radius: 5px; background: #1f6feb; min-width: 4px; }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <h1 th:text="${appName}">网约车司机运营统计</h1>
+    <span>SpringBoot + Apache POI + H2</span>
+</header>
+
+<main class="container">
+    <!-- 1. 上传 -->
+    <section class="card">
+        <h2>1. 上传司机数据</h2>
+        <p class="hint">
+            支持 .xlsx / .xls 文件，表头需包含：司机ID、司机姓名、入网日期、完成订单数、补贴金额。
+            每次导入会替换上一次导入的数据。
+            <a href="/api/stats/template" download>下载导入模板</a>
+        </p>
+        <div class="upload-row">
+            <input type="file" id="fileInput" accept=".xlsx,.xls">
+            <button type="button" id="uploadBtn" class="btn primary" onclick="uploadFile()">开始统计</button>
+        </div>
+    </section>
+
+    <!-- 提示信息 -->
+    <div id="alert" class="alert hidden"></div>
+
+    <!-- 2. 统计结果 -->
+    <section class="card">
+        <div class="result-head">
+            <h2>2. 统计结果</h2>
+            <button type="button" id="exportBtn" class="btn" onclick="exportReport()" disabled>下载统计报表</button>
+        </div>
+        <p id="emptyTip" class="hint">暂无数据，请先上传 Excel 文件。</p>
+
+        <div id="resultBody" class="hidden">
+            <div class="stat-grid">
+                <div class="stat">
+                    <span class="label">总新增司机数量</span>
+                    <span class="value" id="totalDrivers">0</span>
+                    <span class="unit">人</span>
+                </div>
+                <div class="stat">
+                    <span class="label">总订单量</span>
+                    <span class="value" id="totalOrders">0</span>
+                    <span class="unit">单</span>
+                </div>
+                <div class="stat">
+                    <span class="label">补贴总金额</span>
+                    <span class="value" id="totalSubsidy">0.00</span>
+                    <span class="unit">元</span>
+                </div>
+            </div>
+
+            <h3>每日新增司机统计（按入网日期分组）</h3>
+            <table>
+                <thead>
+                <tr>
+                    <th style="width: 180px;">入网日期</th>
+                    <th style="width: 160px;">新增司机数量（人）</th>
+                    <th>占比</th>
+                </tr>
+                </thead>
+                <tbody id="dailyBody"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const alertBox = document.getElementById('alert');
+    const resultBody = document.getElementById('resultBody');
+    const emptyTip = document.getElementById('emptyTip');
+    const dailyBody = document.getElementById('dailyBody');
+
+    function showAlert(type, message) {
+        alertBox.className = 'alert ' + type;
+        alertBox.textContent = message;
+    }
+
+    function hideAlert() {
+        alertBox.className = 'alert hidden';
+    }
+
+    function formatNumber(value) {
+        return Number(value).toLocaleString('zh-CN');
+    }
+
+    function formatMoney(value) {
+        return Number(value).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+
+    /** 把统计结果渲染到页面 */
+    function renderStats(data) {
+        document.getElementById('totalDrivers').textContent = formatNumber(data.totalDrivers);
+        document.getElementById('totalOrders').textContent = formatNumber(data.totalOrders);
+        document.getElementById('totalSubsidy').textContent = formatMoney(data.totalSubsidy);
+
+        dailyBody.innerHTML = '';
+        const maxCount = Math.max(1, ...data.dailyStats.map(item => item.driverCount));
+        data.dailyStats.forEach(item => {
+            const tr = document.createElement('tr');
+
+            const dateTd = document.createElement('td');
+            dateTd.textContent = item.joinDate;
+            const countTd = document.createElement('td');
+            countTd.textContent = formatNumber(item.driverCount);
+            const barTd = document.createElement('td');
+            const track = document.createElement('div');
+            track.className = 'bar-track';
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            bar.style.width = (item.driverCount / maxCount * 100) + '%';
+            bar.title = item.driverCount + ' 人';
+            track.appendChild(bar);
+            barTd.appendChild(track);
+
+            tr.appendChild(dateTd);
+            tr.appendChild(countTd);
+            tr.appendChild(barTd);
+            dailyBody.appendChild(tr);
+        });
+
+        emptyTip.classList.add('hidden');
+        resultBody.classList.remove('hidden');
+        exportBtn.disabled = false;
+    }
+
+    function showEmpty() {
+        emptyTip.classList.remove('hidden');
+        resultBody.classList.add('hidden');
+        exportBtn.disabled = true;
+    }
+
+    /** 上传 Excel 并展示统计结果 */
+    async function uploadFile() {
+        const file = fileInput.files[0];
+        if (!file) {
+            showAlert('error', '请先选择要上传的 Excel 文件');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('file', file);
+
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = '统计中...';
+        try {
+            const response = await fetch('/api/stats/import', {method: 'POST', body: formData});
+            const result = await response.json();
+            if (!response.ok || result.code !== 200) {
+                showAlert('error', result.message || '导入失败');
+                return;
+            }
+            renderStats(result.data);
+            showAlert('success', result.message);
+        } catch (error) {
+            showAlert('error', '请求失败，请确认服务已启动：' + error.message);
+        } finally {
+            uploadBtn.disabled = false;
+            uploadBtn.textContent = '开始统计';
+        }
+    }
+
+    /** 页面打开时加载 H2 中已有的统计结果 */
+    async function loadStats() {
+        try {
+            const response = await fetch('/api/stats');
+            const result = await response.json();
+            if (result.code === 200 && result.data && result.data.totalDrivers > 0) {
+                renderStats(result.data);
+            } else {
+                showEmpty();
+            }
+        } catch (error) {
+            showAlert('error', '加载统计数据失败，请确认服务已启动');
+        }
+    }
+
+    /** 下载统计报表 */
+    function exportReport() {
+        window.location.href = '/api/stats/export';
+    }
+
+    loadStats();
+</script>
+</body>
+</html>

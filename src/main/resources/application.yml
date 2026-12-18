@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: driver-stats-tool
+
+  # 内嵌 H2 数据库：数据保存在项目目录下的 data/ 文件夹，无需单独安装数据库
+  # 如希望数据不落盘（重启后清空），可把 url 改为：jdbc:h2:mem:driver-stats
+  datasource:
+    url: jdbc:h2:file:./data/driver-stats
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  jpa:
+    # 启动时自动建表
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+  # H2 控制台：浏览器访问 http://localhost:8080/h2-console 可直接查看表数据
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  # 上传文件大小限制
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+  thymeleaf:
+    # 本地开发关闭模板缓存，改页面后刷新即可生效
+    cache: false
+
+server:
+  port: 8080

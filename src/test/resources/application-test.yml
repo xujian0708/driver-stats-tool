@@ -1,0 +1,7 @@
+# 测试环境使用内存数据库，不落盘
+spring:
+  datasource:
+    url: jdbc:h2:mem:driver-stats-test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
